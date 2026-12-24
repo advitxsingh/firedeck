@@ -153,8 +153,9 @@ public class RemoteService extends Service {
         running = true;
         new Thread(() -> {
             try {
-                serverSocket = new ServerSocket(PORT, 24, InetAddress.getByName("0.0.0.0"));
+                serverSocket = new ServerSocket();
                 serverSocket.setReuseAddress(true);
+                serverSocket.bind(new java.net.InetSocketAddress("0.0.0.0", PORT), 24);
                 Log.i(TAG, "FireDeck HTTP server listening on :" + PORT);
                 while (running) {
                     Socket client = serverSocket.accept();
@@ -349,7 +350,12 @@ public class RemoteService extends Service {
                 String cleanText = text.replace("\r", "").replace("\n", "");
                 try {
                     if (isShellBridgeAlive()) {
-                        sendShellBridge("TEXT " + cleanText.replace(" ", "%s"), 6000);
+                        byte[] resp = sendShellBridge("TEXT " + cleanText.replace(" ", "%s"), 6000);
+                        String respStr = new String(resp, StandardCharsets.UTF_8);
+                        if (!"OK".equals(respStr)) {
+                            sendJson(out, 400, new JSONObject().put("ok", false).put("error", "bridge rejected text: " + respStr));
+                            return;
+                        }
                     } else {
                         String escaped = escapeForInputText(cleanText);
                         adbClient.execShell("input text \"" + escaped + "\"", 6000);
@@ -370,6 +376,10 @@ public class RemoteService extends Service {
                     byte[] png = isShellBridgeAlive()
                             ? sendShellBridge("SCREENCAP", 9000)
                             : adbClient.execShellBytes("screencap -p", 9000);
+                    if (png == null || png.length < 16) {
+                        sendJson(out, 502, new JSONObject().put("ok", false).put("error", "empty screenshot"));
+                        return;
+                    }
                     adbReady = true;
                     sendResponse(out, 200, "image/png", png);
                 } catch (Exception e) {
@@ -429,7 +439,11 @@ public class RemoteService extends Service {
                 return res.put("ok", false).put("error", "unknown key: " + key);
             }
             if (isShellBridgeAlive()) {
-                sendShellBridge("KEY " + keyCode, 4000);
+                byte[] resp = sendShellBridge("KEY " + keyCode, 4000);
+                String respStr = new String(resp, StandardCharsets.UTF_8);
+                if (!"OK".equals(respStr)) {
+                    return res.put("ok", false).put("error", "bridge rejected key: " + respStr);
+                }
                 adbReady = true;
                 return res.put("ok", true).put("method", "shell_bridge").put("keyCode", keyCode);
             }

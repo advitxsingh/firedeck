@@ -92,6 +92,11 @@ public class AppCatalog {
             list.add(e.getValue());
         }
 
+        final Map<String, String> labels = new HashMap<>();
+        for (ResolveInfo ri : list) {
+            labels.put(ri.activityInfo.packageName, safeLabel(pm, ri));
+        }
+
         Collections.sort(list, new Comparator<ResolveInfo>() {
             @Override
             public int compare(ResolveInfo a, ResolveInfo b) {
@@ -102,8 +107,8 @@ public class AppCatalog {
                 if (ia >= 0 && ib >= 0) return Integer.compare(ia, ib);
                 if (ia >= 0) return -1;
                 if (ib >= 0) return 1;
-                String la = safeLabel(pm, a);
-                String lb = safeLabel(pm, b);
+                String la = labels.get(pa);
+                String lb = labels.get(pb);
                 return la.compareToIgnoreCase(lb);
             }
         });
@@ -118,12 +123,13 @@ public class AppCatalog {
                 if (isSystem && !FAVORITE_ORDER.contains(pkg) && !pkg.equals("com.amazon.tv.settings.v2") && !pkg.equals("com.amazon.avod")) {
                     continue;
                 }
+                String label = labels.get(pkg);
                 JSONObject o = new JSONObject();
                 o.put("pkg", pkg);
-                o.put("label", safeLabel(pm, ri));
+                o.put("label", label);
                 o.put("favorite", FAVORITE_ORDER.contains(pkg));
                 o.put("hasBanner", ri.activityInfo.getBannerResource() != 0 || ai.banner != 0);
-                o.put("category", guessCategory(pkg, safeLabel(pm, ri)));
+                o.put("category", guessCategory(pkg, label));
                 arr.put(o);
             } catch (Exception ignored) {}
         }
@@ -219,7 +225,7 @@ public class AppCatalog {
     private static Bitmap drawableToBitmap(Drawable drawable, int maxW, int maxH) {
         if (drawable instanceof BitmapDrawable) {
             Bitmap b = ((BitmapDrawable) drawable).getBitmap();
-            if (b != null) {
+            if (b != null && b.getWidth() > 0 && b.getHeight() > 0) {
                 float scale = Math.min((float) maxW / b.getWidth(), (float) maxH / b.getHeight());
                 if (scale < 1f) {
                     return Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * scale)), Math.max(1, Math.round(b.getHeight() * scale)), true);
@@ -227,8 +233,8 @@ public class AppCatalog {
                 return b;
             }
         }
-        int w = drawable.getIntrinsicWidth() > 0 ? Math.min(drawable.getIntrinsicWidth(), maxW) : maxW;
-        int h = drawable.getIntrinsicHeight() > 0 ? Math.min(drawable.getIntrinsicHeight(), maxH) : maxH;
+        int w = Math.max(1, drawable.getIntrinsicWidth() > 0 ? Math.min(drawable.getIntrinsicWidth(), maxW) : maxW);
+        int h = Math.max(1, drawable.getIntrinsicHeight() > 0 ? Math.min(drawable.getIntrinsicHeight(), maxH) : maxH);
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bmp);
         drawable.setBounds(0, 0, canvas.getWidth(), canvas.getHeight());

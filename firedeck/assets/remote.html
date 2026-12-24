@@ -744,7 +744,9 @@
       toast("Auto preview off");
     } else {
       snapScreen();
-      autoSnapTimer = setInterval(snapScreen, 2500);
+      autoSnapTimer = setInterval(() => {
+        if (!document.hidden) snapScreen();
+      }, 2500);
       btn.classList.add("active");
       toast("Auto preview on");
     }
@@ -813,7 +815,12 @@
 
   refreshStatus();
   loadApps();
-  setInterval(refreshStatus, 8000);
+  setInterval(() => {
+    if (!document.hidden) refreshStatus();
+  }, 8000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshStatus();
+  });
 </script>
 </body>
 </html>

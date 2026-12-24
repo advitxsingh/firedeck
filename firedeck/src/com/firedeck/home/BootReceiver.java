@@ -8,6 +8,7 @@ import android.os.Build;
 public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (intent == null || intent.getAction() == null) return;
         Intent svc = new Intent(context, RemoteService.class);
         if (Build.VERSION.SDK_INT >= 26) {
             context.startForegroundService(svc);

@@ -46,15 +46,25 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setAllowFileAccess(true);
+        s.setAllowFileAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
+            private int retryCount = 0;
+
             @Override
             public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
-                if (failingUrl != null && failingUrl.contains("127.0.0.1:" + RemoteService.PORT)) {
+                if (failingUrl != null && failingUrl.contains("127.0.0.1:" + RemoteService.PORT) && retryCount < 15) {
+                    retryCount++;
                     view.postDelayed(() -> view.loadUrl("http://127.0.0.1:" + RemoteService.PORT + "/tv"), 400);
+                }
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (url != null && url.contains("127.0.0.1:" + RemoteService.PORT)) {
+                    retryCount = 0;
                 }
             }
         });
@@ -84,8 +94,20 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+
+    @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (webView != null && !webView.hasFocus()) {
+                webView.requestFocus();
+            }
             int code = event.getKeyCode();
             if (code == KeyEvent.KEYCODE_MENU) {
                 webView.evaluateJavascript("window.onFireDeckMenu && window.onFireDeckMenu()", null);

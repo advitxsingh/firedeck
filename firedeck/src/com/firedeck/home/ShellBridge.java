@@ -15,8 +15,9 @@ public class ShellBridge {
     private static final Object SCREENCAP_LOCK = new Object();
 
     public static void main(String[] args) throws Exception {
-        ServerSocket ss = new ServerSocket(PORT, 16, InetAddress.getByName("127.0.0.1"));
+        ServerSocket ss = new ServerSocket();
         ss.setReuseAddress(true);
+        ss.bind(new java.net.InetSocketAddress("127.0.0.1", PORT), 16);
         System.out.println("FireDeck ShellBridge listening on 127.0.0.1:" + PORT);
         while (true) {
             final Socket client = ss.accept();

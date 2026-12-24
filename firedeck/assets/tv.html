@@ -320,11 +320,12 @@
     left: 0;
     right: 0;
     bottom: 0;
-    padding: 18px 10px 7px;
-    background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0) 100%);
+    padding: 22px 10px 7px;
+    background: linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0) 100%);
     font-size: 11px;
     font-weight: 600;
     color: #fff;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.9);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -805,6 +806,7 @@
   loadWeather();
   setInterval(loadWeather, 15 * 60 * 1000);
   loadAll();
+  setTimeout(loadStatus, 2000);
   setInterval(loadStatus, 10000);
 })();
 </script>
