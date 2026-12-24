@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 
 public class ShellBridge {
     public static final int PORT = 8766;
+    private static final Object SCREENCAP_LOCK = new Object();
 
     public static void main(String[] args) throws Exception {
         ServerSocket ss = new ServerSocket(PORT, 16, InetAddress.getByName("127.0.0.1"));
@@ -42,40 +43,49 @@ public class ShellBridge {
             if (line.startsWith("KEY ")) {
                 String code = line.substring(4).trim();
                 int kc = Integer.parseInt(code);
+                if (kc < 0 || kc > 300) {
+                    writeFrame(out, "ERR");
+                    return;
+                }
                 runCmd(new String[]{"input", "keyevent", String.valueOf(kc)});
-                byte[] b = "OK".getBytes(StandardCharsets.UTF_8);
-                out.writeInt(b.length);
-                out.write(b);
-                out.flush();
+                writeFrame(out, "OK");
                 return;
             }
 
             if (line.startsWith("TEXT ")) {
-                String txt = line.substring(5);
+                String txt = line.substring(5).replace("\r", "").replace("\n", "");
+                if (txt.isEmpty() || txt.length() > 500) {
+                    writeFrame(out, "ERR");
+                    return;
+                }
                 runCmd(new String[]{"input", "text", txt});
-                byte[] b = "OK".getBytes(StandardCharsets.UTF_8);
-                out.writeInt(b.length);
-                out.write(b);
-                out.flush();
+                writeFrame(out, "OK");
                 return;
             }
 
             if ("SCREENCAP".equals(line)) {
-                byte[] png = runCmdBytes(new String[]{"screencap", "-p"});
+                byte[] png;
+                synchronized (SCREENCAP_LOCK) {
+                    png = runCmdBytes(new String[]{"screencap", "-p"});
+                }
                 out.writeInt(png.length);
                 out.write(png);
                 out.flush();
                 return;
             }
 
-            byte[] err = "ERR".getBytes(StandardCharsets.UTF_8);
-            out.writeInt(err.length);
-            out.write(err);
-            out.flush();
+            writeFrame(out, "ERR");
         } catch (Exception ignored) {
         } finally {
             try { s.close(); } catch (Exception ignored) {}
         }
+    }
+
+    private static void writeFrame(DataOutputStream out, String msg) throws Exception {
+        byte[] b = msg.getBytes(StandardCharsets.UTF_8);
+        out.writeInt(b.length);
+        out.write(b);
+        out.flush();
     }
 
     private static void runCmd(String[] cmd) throws Exception {
@@ -88,6 +98,14 @@ public class ShellBridge {
 
     private static byte[] runCmdBytes(String[] cmd) throws Exception {
         Process p = new ProcessBuilder(cmd).start();
+        // Drain stderr on a side thread so screencap warnings never deadlock the pipe
+        InputStream err = p.getErrorStream();
+        Thread errDrainer = new Thread(() -> {
+            byte[] discard = new byte[1024];
+            try { while (err.read(discard) != -1) {} } catch (Exception ignored) {}
+        });
+        errDrainer.setDaemon(true);
+        errDrainer.start();
         InputStream is = p.getInputStream();
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         byte[] buf = new byte[16384];
