@@ -278,6 +278,12 @@ public class RemoteService extends Service {
                 return;
             }
 
+            if ("/icon.png".equals(path) || "/favicon.ico".equals(path)) {
+                byte[] icon = readAsset("icon.png");
+                sendResponse(out, 200, "image/png", icon, "public, max-age=86400");
+                return;
+            }
+
             if ("/api/status".equals(path)) {
                 refreshClockOffsetAsync();
                 boolean bridgeOk = isShellBridgeAlive();
