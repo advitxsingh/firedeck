@@ -251,16 +251,17 @@ public class RemoteService extends Service {
 
             if ("/api/status".equals(path)) {
                 boolean bridgeOk = isShellBridgeAlive();
-                if (bridgeOk) adbReady = true;
+                adbReady = bridgeOk;
                 JSONObject o = new JSONObject();
                 o.put("ok", true);
                 o.put("model", Build.MODEL);
                 o.put("ip", getLocalIpAddress(this));
                 o.put("port", PORT);
                 o.put("url", "http://" + getLocalIpAddress(this) + ":" + PORT);
-                o.put("adbReady", adbReady || bridgeOk);
+                o.put("adbReady", bridgeOk);
                 o.put("adbStatus", bridgeOk ? "shell_bridge" : adbClient.getLastStatus());
                 o.put("homeGuard", HomeGuardService.isGuardEnabled());
+                o.put("homeGuardActive", HomeGuardService.getInstance() != null || usageGuardActive);
                 o.put("accessibilityActive", HomeGuardService.getInstance() != null || usageGuardActive);
                 o.put("screenOn", powerManager != null && powerManager.isInteractive());
                 sendJson(out, 200, o);
@@ -299,7 +300,7 @@ public class RemoteService extends Service {
                     sendResponse(out, 404, "text/plain", "not found".getBytes(StandardCharsets.UTF_8));
                     return;
                 }
-                sendResponse(out, 200, "image/png", png);
+                sendResponse(out, 200, "image/png", png, "public, max-age=3600");
                 return;
             }
 
@@ -344,15 +345,17 @@ public class RemoteService extends Service {
                     try { text = new JSONObject(new String(bodyBytes, StandardCharsets.UTF_8)).optString("text"); } catch (Exception ignored) {}
                 }
                 if (text == null) text = "";
-                String escaped = escapeForInputText(text);
+                // Strip control chars/newlines so text can never inject another ShellBridge command line
+                String cleanText = text.replace("\r", "").replace("\n", "");
                 try {
                     if (isShellBridgeAlive()) {
-                        sendShellBridge("TEXT " + escaped, 6000);
+                        sendShellBridge("TEXT " + cleanText.replace(" ", "%s"), 6000);
                     } else {
+                        String escaped = escapeForInputText(cleanText);
                         adbClient.execShell("input text \"" + escaped + "\"", 6000);
                     }
                     adbReady = true;
-                    JSONObject o = new JSONObject().put("ok", true).put("sent", text);
+                    JSONObject o = new JSONObject().put("ok", true).put("sent", cleanText);
                     sendJson(out, 200, o);
                 } catch (Exception e) {
                     adbReady = false;
@@ -524,11 +527,15 @@ public class RemoteService extends Service {
     }
 
     private void sendResponse(OutputStream out, int status, String contentType, byte[] body) throws Exception {
+        sendResponse(out, status, contentType, body, "no-store");
+    }
+
+    private void sendResponse(OutputStream out, int status, String contentType, byte[] body, String cacheControl) throws Exception {
         String reason = status == 200 ? "OK" : status == 204 ? "No Content" : status == 400 ? "Bad Request" : status == 404 ? "Not Found" : "Error";
         String hdr = "HTTP/1.1 " + status + " " + reason + "\r\n"
                 + "Content-Type: " + contentType + "\r\n"
                 + "Content-Length: " + body.length + "\r\n"
-                + "Cache-Control: no-store\r\n"
+                + "Cache-Control: " + cacheControl + "\r\n"
                 + "Access-Control-Allow-Origin: *\r\n"
                 + "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
                 + "Access-Control-Allow-Headers: Content-Type\r\n"
