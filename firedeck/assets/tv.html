@@ -572,8 +572,10 @@
     { label: "Close", sub: "Back to FireDeck", action: () => closeModal() }
   ];
 
+  let clockOffsetMs = 0;
+
   function updateClock() {
-    const now = new Date();
+    const now = new Date(Date.now() + clockOffsetMs);
     const h = now.getHours();
     const m = String(now.getMinutes()).padStart(2, "0");
     document.getElementById("clockTime").textContent = `${h % 12 || 12}:${m} ${h >= 12 ? "PM" : "AM"}`;
@@ -582,9 +584,35 @@
     });
   }
 
+  async function syncClockFromNet() {
+    try {
+      const r = await fetch("https://timeapi.io/api/time/current/zone?timeZone=Asia/Kolkata", { cache: "no-store" });
+      if (r.ok) {
+        const d = await r.json();
+        if (d && d.dateTime) {
+          // d.dateTime is local IST like "2026-12-24T15:32:10.123456"
+          const parsed = new Date(d.dateTime + "+05:30").getTime();
+          if (!isNaN(parsed)) {
+            clockOffsetMs = parsed - Date.now();
+            updateClock();
+            return;
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
   async function loadWeather() {
     try {
       const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=12.9716&longitude=77.5946&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto");
+      const dateHdr = r.headers.get("date");
+      if (dateHdr) {
+        const serverMs = Date.parse(dateHdr);
+        if (!isNaN(serverMs)) {
+          clockOffsetMs = serverMs - Date.now();
+          updateClock();
+        }
+      }
       const d = await r.json();
       const t = Math.round(d.current.temperature_2m);
       const hi = Math.round(d.daily.temperature_2m_max[0]);
@@ -802,7 +830,9 @@
   window.onFireDeckResume = () => { loadStatus(); renderFocus(); };
 
   updateClock();
+  syncClockFromNet();
   setInterval(updateClock, 10000);
+  setInterval(syncClockFromNet, 15 * 60 * 1000);
   loadWeather();
   setInterval(loadWeather, 15 * 60 * 1000);
   loadAll();
