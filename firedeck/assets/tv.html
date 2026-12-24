@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>FireDeck TV</title>
+<style>
+  :root {
+    --bg: #07080c;
+    --surface: rgba(255, 255, 255, 0.055);
+    --surface-strong: rgba(255, 255, 255, 0.11);
+    --border: rgba(255, 255, 255, 0.09);
+    --border-focus: rgba(255, 255, 255, 0.94);
+    --text: #f6f4ef;
+    --muted: rgba(246, 244, 239, 0.58);
+    --dim: rgba(246, 244, 239, 0.36);
+    --accent: #f59e0b;
+    --glow-a: rgba(245, 158, 11, 0.20);
+    --glow-b: rgba(79, 108, 255, 0.16);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+  }
+
+  .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    transition: background 900ms ease;
+    will-change: transform;
+  }
+
+  .orb-1 {
+    width: 54vw;
+    height: 54vw;
+    top: -26vw;
+    right: -12vw;
+    background: var(--glow-a);
+    animation: driftA 22s ease-in-out infinite alternate;
+  }
+
+  .orb-2 {
+    width: 48vw;
+    height: 48vw;
+    bottom: -24vw;
+    left: -12vw;
+    background: var(--glow-b);
+    animation: driftB 28s ease-in-out infinite alternate;
+  }
+
+  .grain {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 0%, rgba(255,255,255,0.03), transparent 55%),
+                linear-gradient(180deg, rgba(7,8,12,0.12) 0%, rgba(7,8,12,0.68) 74%, rgba(7,8,12,0.96) 100%);
+  }
+
+  @keyframes driftA {
+    from { transform: translate(0, 0) scale(1); }
+    to { transform: translate(-4vw, 3vw) scale(1.07); }
+  }
+  @keyframes driftB {
+    from { transform: translate(0, 0) scale(1); }
+    to { transform: translate(3.5vw, -2.5vw) scale(1.05); }
+  }
+
+  .stage {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-behavior: smooth;
+    padding: 24px 40px 38px;
+  }
+  .stage::-webkit-scrollbar { display: none; }
+
+  /* Top bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #fbbf24 0%, #ea580c 100%);
+    box-shadow: 0 6px 18px rgba(245, 158, 11, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 13px;
+    color: #140d05;
+  }
+
+  .brand-name {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: rgba(246,244,239,0.92);
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(14px);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .pill strong { color: var(--text); font-weight: 600; }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 8px #10b981;
+  }
+  .dot.warn { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+
+  .clock-block { text-align: right; min-width: 96px; padding-left: 6px; }
+  .clock-time {
+    font-size: 20px;
+    font-weight: 300;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .clock-date {
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-top: 3px;
+  }
+
+  /* Hero spotlight */
+  .hero {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 26px;
+    min-height: 108px;
+  }
+
+  .hero-left { max-width: 66%; }
+
+  .hero-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  .hero-title {
+    font-size: 46px;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+    margin-bottom: 10px;
+    text-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  .hero-meta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .kbd {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.16);
+    color: var(--text);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    margin-right: 3px;
+  }
+
+  .weather-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 18px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(18px);
+  }
+
+  .weather-temp {
+    font-size: 32px;
+    font-weight: 300;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+
+  .weather-info { display: flex; flex-direction: column; gap: 2px; }
+  .weather-city { font-size: 12px; font-weight: 600; color: var(--text); }
+  .weather-desc { font-size: 11px; color: var(--muted); }
+
+  /* Section header */
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 11px;
+  }
+
+  .section-title {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--muted);
+  }
+
+  .section-hint { font-size: 10px; color: var(--dim); }
+
+  /* Favorites rail: 5 crisp 16:9 banner cards above the fold */
+  .favorites-rail {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .fav-card {
+    position: relative;
+    aspect-ratio: 16 / 9.2;
+    border-radius: 14px;
+    overflow: hidden;
+    background: linear-gradient(155deg, rgba(255,255,255,0.09), rgba(255,255,255,0.025));
+    border: 2px solid rgba(255,255,255,0.08);
+    transition: transform 200ms cubic-bezier(0.2, 0.85, 0.25, 1),
+                border-color 180ms ease,
+                box-shadow 200ms ease;
+    cursor: pointer;
+    outline: none;
+  }
+
+  .fav-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .fav-card.icon-mode {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 10px;
+  }
+
+  .fav-card.icon-mode img {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    object-fit: contain;
+  }
+
+  .fav-label-overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 18px 10px 7px;
+    background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0) 100%);
+    font-size: 11px;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .fav-card.icon-mode .fav-label-overlay {
+    position: static;
+    padding: 0;
+    background: none;
+    text-align: center;
+    width: 100%;
+  }
+
+  .fav-card.focused {
+    transform: translateY(-4px) scale(1.07);
+    border-color: var(--border-focus);
+    box-shadow: 0 14px 34px rgba(0,0,0,0.72), 0 0 0 3px rgba(245, 158, 11, 0.28);
+    z-index: 5;
+  }
+
+  /* Filter tabs */
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .tab {
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+    transition: all 160ms ease;
+  }
+
+  .tab.active {
+    background: rgba(255,255,255,0.14);
+    color: var(--text);
+    border-color: rgba(255,255,255,0.28);
+  }
+
+  .tab.focused {
+    background: var(--text);
+    color: #0b0c10;
+    border-color: var(--text);
+    transform: scale(1.06);
+  }
+
+  /* All apps grid */
+  .apps-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+    padding-bottom: 36px;
+  }
+
+  .app-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 8px 10px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 2px solid rgba(255,255,255,0.06);
+    transition: transform 180ms cubic-bezier(0.2, 0.85, 0.25, 1),
+                background 160ms ease,
+                border-color 160ms ease,
+                box-shadow 180ms ease;
+  }
+
+  .app-tile img {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    object-fit: contain;
+    background: rgba(255,255,255,0.04);
+  }
+
+  .app-tile-name {
+    font-size: 11px;
+    font-weight: 500;
+    color: rgba(246,244,239,0.88);
+    text-align: center;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .app-tile.focused {
+    transform: translateY(-3px) scale(1.07);
+    background: var(--surface-strong);
+    border-color: var(--border-focus);
+    box-shadow: 0 12px 28px rgba(0,0,0,0.6), 0 0 0 2px rgba(245,158,11,0.24);
+    z-index: 4;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(4, 5, 8, 0.72);
+    backdrop-filter: blur(18px);
+  }
+  .modal-backdrop.open { display: flex; }
+
+  .modal {
+    width: 420px;
+    border-radius: 20px;
+    background: #12141c;
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 22px;
+    box-shadow: 0 28px 70px rgba(0,0,0,0.8);
+  }
+
+  .modal h2 { font-size: 18px; font-weight: 600; margin-bottom: 5px; }
+  .modal p { font-size: 11px; color: var(--muted); margin-bottom: 14px; line-height: 1.4; }
+
+  .modal-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.05);
+    border: 2px solid transparent;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 140ms ease;
+  }
+
+  .modal-item span.sub { font-size: 10px; color: var(--muted); }
+  .modal-item.focused { background: rgba(255,255,255,0.14); border-color: var(--border-focus); transform: scale(1.02); }
+</style>
+</head>
+<body>
+  <div class="backdrop">
+    <div class="orb orb-1" id="orbA"></div>
+    <div class="orb orb-2" id="orbB"></div>
+    <div class="grain"></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-mark">F</div>
+        <div class="brand-name">FireDeck</div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="pill" id="remotePill">
+          <span class="dot" id="adbDot"></span>
+          <span>Remote</span>
+          <strong id="remoteUrl">192.168.1.4:8765</strong>
+        </div>
+        <div class="pill" id="guardPill">
+          <span>Home Lock</span>
+          <strong id="guardText">ON</strong>
+        </div>
+        <div class="clock-block">
+          <div class="clock-time" id="clockTime">--:--</div>
+          <div class="clock-date" id="clockDate">Loading</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero">
+      <div class="hero-left">
+        <div class="hero-kicker" id="heroKicker">Pinned · Ready</div>
+        <div class="hero-title" id="heroTitle">FireDeck</div>
+        <div class="hero-meta">
+          <span><span class="kbd">OK</span> Launch</span>
+          <span><span class="kbd">MENU</span> Settings</span>
+          <span><span class="kbd">↓</span> All Apps</span>
+        </div>
+      </div>
+
+      <div class="weather-card">
+        <div class="weather-temp" id="weatherTemp">--°</div>
+        <div class="weather-info">
+          <div class="weather-city">Bengaluru</div>
+          <div class="weather-desc" id="weatherDesc">Checking weather…</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <div class="section-title">Favorites</div>
+      <div class="section-hint">Quick launch</div>
+    </div>
+    <div class="favorites-rail" id="favoritesRail"></div>
+
+    <div class="section-head">
+      <div class="section-title">Library</div>
+      <div class="section-hint" id="appCount">Loading apps…</div>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="apps-grid" id="appsGrid"></div>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <h2>FireDeck Menu</h2>
+      <p>Your pocket remote runs directly on this Fire TV at <strong id="modalUrl">http://192.168.1.4:8765</strong> — no laptop needed.</p>
+      <div id="modalItems"></div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  const CATEGORIES = ["All", "Streaming", "Sports", "News & Live TV", "Music", "Apps"];
+  const CATEGORY_GLOW = {
+    "Streaming": ["rgba(245, 158, 11, 0.24)", "rgba(99, 102, 241, 0.16)"],
+    "Sports": ["rgba(16, 185, 129, 0.22)", "rgba(14, 165, 233, 0.16)"],
+    "News & Live TV": ["rgba(239, 68, 68, 0.20)", "rgba(245, 158, 11, 0.14)"],
+    "Music": ["rgba(34, 197, 94, 0.24)", "rgba(59, 130, 246, 0.15)"],
+    "Apps": ["rgba(129, 140, 248, 0.22)", "rgba(245, 158, 11, 0.14)"]
+  };
+
+  let allApps = [];
+  let favApps = [];
+  let filteredApps = [];
+  let activeCategory = "All";
+  let zone = "fav";
+  let favIdx = 0;
+  let tabIdx = 0;
+  let gridIdx = 0;
+  let modalIdx = 0;
+
+  const MODAL_ACTIONS = [
+    { label: "Fire TV Settings", sub: "Network, Display & Audio", action: () => launch("__settings__") },
+    { label: "Open Original Amazon Home", sub: "Pauses Home Lock for 25s", action: () => launch("__original_home__") },
+    { label: "Refresh Apps & Status", sub: "Reload installed TV apps", action: () => { closeModal(); loadAll(); } },
+    { label: "Link Local Remote ADB", sub: "Enables D-pad & screen preview", action: () => probeAdb() },
+    { label: "Close", sub: "Back to FireDeck", action: () => closeModal() }
+  ];
+
+  function updateClock() {
+    const now = new Date();
+    const h = now.getHours();
+    const m = String(now.getMinutes()).padStart(2, "0");
+    document.getElementById("clockTime").textContent = `${h % 12 || 12}:${m} ${h >= 12 ? "PM" : "AM"}`;
+    document.getElementById("clockDate").textContent = now.toLocaleDateString("en-IN", {
+      weekday: "short", day: "numeric", month: "short"
+    });
+  }
+
+  async function loadWeather() {
+    try {
+      const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=12.9716&longitude=77.5946&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto");
+      const d = await r.json();
+      const t = Math.round(d.current.temperature_2m);
+      const hi = Math.round(d.daily.temperature_2m_max[0]);
+      const lo = Math.round(d.daily.temperature_2m_min[0]);
+      const c = d.current.weather_code;
+      const label = c === 0 ? "Clear" : c <= 3 ? "Partly cloudy" : c <= 48 ? "Foggy" : c <= 67 ? "Rain" : c <= 82 ? "Showers" : "Thunderstorm";
+      document.getElementById("weatherTemp").textContent = `${t}°`;
+      document.getElementById("weatherDesc").textContent = `${label} · ${lo}° / ${hi}°`;
+    } catch (e) {
+      document.getElementById("weatherDesc").textContent = "Offline";
+    }
+  }
+
+  async function loadStatus() {
+    try {
+      const r = await fetch("/api/status");
+      const s = await r.json();
+      document.getElementById("remoteUrl").textContent = `${s.ip}:${s.port}`;
+      document.getElementById("modalUrl").textContent = s.url;
+      document.getElementById("adbDot").className = s.adbReady ? "dot" : "dot warn";
+      document.getElementById("guardText").textContent = s.accessibilityActive && s.homeGuard ? "ON" : "OFF";
+    } catch (e) {}
+  }
+
+  async function probeAdb() {
+    try { await fetch("/api/adb/probe"); await loadStatus(); } catch (e) {}
+    closeModal();
+  }
+
+  async function loadApps() {
+    const r = await fetch("/api/apps");
+    const data = await r.json();
+    allApps = data.apps || [];
+    favApps = allApps.filter(a => a.favorite).slice(0, 10);
+    if (favApps.length === 0) favApps = allApps.slice(0, 10);
+    renderFavorites();
+    renderTabs();
+    applyFilter();
+    renderFocus();
+  }
+
+  async function loadAll() { await Promise.all([loadStatus(), loadApps()]); }
+
+  function renderFavorites() {
+    const rail = document.getElementById("favoritesRail");
+    rail.innerHTML = "";
+    favApps.forEach((app, i) => {
+      const card = document.createElement("div");
+      card.className = app.hasBanner ? "fav-card" : "fav-card icon-mode";
+      const img = document.createElement("img");
+      img.src = app.hasBanner
+        ? `/api/icon?pkg=${encodeURIComponent(app.pkg)}&banner=1`
+        : `/api/icon?pkg=${encodeURIComponent(app.pkg)}`;
+      const label = document.createElement("div");
+      label.className = "fav-label-overlay";
+      label.textContent = app.label;
+      card.appendChild(img);
+      card.appendChild(label);
+      card.onclick = () => launch(app.pkg);
+      rail.appendChild(card);
+    });
+  }
+
+  function renderTabs() {
+    const el = document.getElementById("tabs");
+    el.innerHTML = "";
+    CATEGORIES.forEach((cat, i) => {
+      const t = document.createElement("div");
+      t.className = "tab" + (cat === activeCategory ? " active" : "");
+      t.textContent = cat;
+      t.onclick = () => { activeCategory = cat; tabIdx = i; applyFilter(); renderTabs(); renderFocus(); };
+      el.appendChild(t);
+    });
+  }
+
+  function applyFilter() {
+    filteredApps = activeCategory === "All" ? allApps : allApps.filter(a => a.category === activeCategory);
+    if (gridIdx >= filteredApps.length) gridIdx = Math.max(0, filteredApps.length - 1);
+    document.getElementById("appCount").textContent = `${filteredApps.length} apps`;
+    const grid = document.getElementById("appsGrid");
+    grid.innerHTML = "";
+    filteredApps.forEach(app => {
+      const tile = document.createElement("div");
+      tile.className = "app-tile";
+      const img = document.createElement("img");
+      img.src = `/api/icon?pkg=${encodeURIComponent(app.pkg)}`;
+      img.loading = "lazy";
+      const name = document.createElement("div");
+      name.className = "app-tile-name";
+      name.textContent = app.label;
+      tile.appendChild(img);
+      tile.appendChild(name);
+      tile.onclick = () => launch(app.pkg);
+      grid.appendChild(tile);
+    });
+  }
+
+  function setHero(app, kicker) {
+    if (!app) return;
+    document.getElementById("heroTitle").textContent = app.label;
+    document.getElementById("heroKicker").textContent = kicker || app.category || "App";
+    const glow = CATEGORY_GLOW[app.category] || CATEGORY_GLOW["Apps"];
+    document.documentElement.style.setProperty("--glow-a", glow[0]);
+    document.documentElement.style.setProperty("--glow-b", glow[1]);
+  }
+
+  function renderFocus() {
+    document.querySelectorAll(".focused").forEach(el => el.classList.remove("focused"));
+    if (zone === "modal") {
+      const items = document.querySelectorAll(".modal-item");
+      if (items[modalIdx]) items[modalIdx].classList.add("focused");
+      return;
+    }
+    if (zone === "fav") {
+      const cards = document.querySelectorAll(".fav-card");
+      if (cards[favIdx]) {
+        cards[favIdx].classList.add("focused");
+        setHero(favApps[favIdx], `Favorite · ${favApps[favIdx].category}`);
+        if (favIdx < 5) document.getElementById("stage").scrollTop = 0;
+        else cards[favIdx].scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    } else if (zone === "tab") {
+      const tabs = document.querySelectorAll(".tab");
+      if (tabs[tabIdx]) {
+        tabs[tabIdx].classList.add("focused");
+        tabs[tabIdx].scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    } else if (zone === "grid") {
+      const tiles = document.querySelectorAll(".app-tile");
+      if (tiles[gridIdx]) {
+        tiles[gridIdx].classList.add("focused");
+        setHero(filteredApps[gridIdx], filteredApps[gridIdx].category);
+        tiles[gridIdx].scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+  }
+
+  function openModal() {
+    zone = "modal";
+    modalIdx = 0;
+    const list = document.getElementById("modalItems");
+    list.innerHTML = "";
+    MODAL_ACTIONS.forEach(m => {
+      const el = document.createElement("div");
+      el.className = "modal-item";
+      el.innerHTML = `<span>${m.label}</span><span class="sub">${m.sub}</span>`;
+      el.onclick = m.action;
+      list.appendChild(el);
+    });
+    document.getElementById("modalBackdrop").classList.add("open");
+    renderFocus();
+  }
+
+  function closeModal() {
+    document.getElementById("modalBackdrop").classList.remove("open");
+    zone = "fav";
+    renderFocus();
+  }
+
+  function launch(pkg) {
+    if (window.FireDeck && window.FireDeck.launchApp) window.FireDeck.launchApp(pkg);
+    else fetch(`/api/launch?pkg=${encodeURIComponent(pkg)}`);
+  }
+
+  document.addEventListener("keydown", e => {
+    const k = e.key;
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", " "].includes(k)) e.preventDefault();
+    if (zone === "modal") {
+      if (k === "ArrowUp") modalIdx = (modalIdx - 1 + MODAL_ACTIONS.length) % MODAL_ACTIONS.length;
+      else if (k === "ArrowDown") modalIdx = (modalIdx + 1) % MODAL_ACTIONS.length;
+      else if (k === "Enter") MODAL_ACTIONS[modalIdx].action();
+      else if (k === "Escape" || k === "Backspace") closeModal();
+      renderFocus();
+      return;
+    }
+    if (zone === "fav") {
+      const cols = 5;
+      if (k === "ArrowRight") favIdx = Math.min(favApps.length - 1, favIdx + 1);
+      else if (k === "ArrowLeft") favIdx = Math.max(0, favIdx - 1);
+      else if (k === "ArrowDown") {
+        if (favIdx + cols < favApps.length) favIdx += cols;
+        else { zone = "tab"; tabIdx = Math.max(0, CATEGORIES.indexOf(activeCategory)); }
+      } else if (k === "ArrowUp") {
+        if (favIdx - cols >= 0) favIdx -= cols;
+        else openModal();
+      } else if (k === "Enter") { if (favApps[favIdx]) launch(favApps[favIdx].pkg); }
+      renderFocus();
+      return;
+    }
+    if (zone === "tab") {
+      if (k === "ArrowRight") tabIdx = (tabIdx + 1) % CATEGORIES.length;
+      else if (k === "ArrowLeft") tabIdx = (tabIdx - 1 + CATEGORIES.length) % CATEGORIES.length;
+      else if (k === "ArrowUp") zone = "fav";
+      else if (k === "ArrowDown" && filteredApps.length > 0) { zone = "grid"; gridIdx = Math.min(gridIdx, filteredApps.length - 1); }
+      else if (k === "Enter") { activeCategory = CATEGORIES[tabIdx]; renderTabs(); applyFilter(); }
+      renderFocus();
+      return;
+    }
+    if (zone === "grid") {
+      const cols = 6;
+      if (k === "ArrowRight") gridIdx = Math.min(filteredApps.length - 1, gridIdx + 1);
+      else if (k === "ArrowLeft") gridIdx = Math.max(0, gridIdx - 1);
+      else if (k === "ArrowDown" && gridIdx + cols < filteredApps.length) gridIdx += cols;
+      else if (k === "ArrowUp") {
+        if (gridIdx - cols >= 0) gridIdx -= cols;
+        else zone = "tab";
+      } else if (k === "Enter" && filteredApps[gridIdx]) launch(filteredApps[gridIdx].pkg);
+      renderFocus();
+    }
+  });
+
+  window.onFireDeckMenu = () => { if (zone === "modal") closeModal(); else openModal(); };
+  window.onFireDeckBack = () => { if (zone === "modal") closeModal(); else if (zone !== "fav") { zone = "fav"; renderFocus(); } };
+  window.onFireDeckHome = () => { closeModal(); zone = "fav"; favIdx = 0; renderFocus(); };
+  window.onFireDeckResume = () => { loadStatus(); renderFocus(); };
+
+  updateClock();
+  setInterval(updateClock, 10000);
+  loadWeather();
+  setInterval(loadWeather, 15 * 60 * 1000);
+  loadAll();
+  setInterval(loadStatus, 10000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# Build artifacts & signing keys (never commit!)
+*.keystore
+*.jks
+*.p12
+*.pem
+*.der
+*.key
+firedeck/build/
+*.apk
+*.dex
+*.class
+
+# Local screenshots & scratch files
+*.png
+*.jpg
+*.jpeg
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
