@@ -634,6 +634,10 @@
       document.getElementById("modalUrl").textContent = s.url;
       document.getElementById("adbDot").className = s.adbReady ? "dot" : "dot warn";
       document.getElementById("guardText").textContent = s.accessibilityActive && s.homeGuard ? "ON" : "OFF";
+      if (typeof s.clockOffsetMs === "number" && s.clockOffsetMs !== 0) {
+        clockOffsetMs = s.clockOffsetMs;
+        updateClock();
+      }
     } catch (e) {}
   }
 

@@ -54,6 +54,8 @@ public class RemoteService extends Service {
     private static volatile RemoteService instance;
     private static volatile boolean adbReady = false;
     private static volatile boolean usageGuardActive = false;
+    private static volatile long cachedClockOffsetMs = 0L;
+    private static volatile long lastClockSyncElapsed = 0L;
 
     public static boolean isAdbReady() {
         return adbReady;
@@ -77,6 +79,32 @@ public class RemoteService extends Service {
         startForegroundNotification();
         startServer();
         startUsageHomeGuard();
+        refreshClockOffsetAsync();
+    }
+
+    private void refreshClockOffsetAsync() {
+        long nowEl = SystemClock.elapsedRealtime();
+        if (lastClockSyncElapsed > 0 && nowEl - lastClockSyncElapsed < 15 * 60 * 1000L) return;
+        lastClockSyncElapsed = nowEl;
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection conn = (java.net.HttpURLConnection)
+                        new java.net.URL("https://api.open-meteo.com/v1/forecast?latitude=12.97&longitude=77.59&current=temperature_2m").openConnection();
+                conn.setRequestMethod("HEAD");
+                conn.setConnectTimeout(4000);
+                conn.setReadTimeout(4000);
+                conn.connect();
+                long serverDate = conn.getDate();
+                conn.disconnect();
+                if (serverDate > 1600000000000L) {
+                    cachedClockOffsetMs = serverDate - System.currentTimeMillis();
+                } else {
+                    lastClockSyncElapsed = 0L;
+                }
+            } catch (Exception e) {
+                lastClockSyncElapsed = 0L;
+            }
+        }, "FireDeck-ClockSync").start();
     }
 
     private void startUsageHomeGuard() {
@@ -251,6 +279,7 @@ public class RemoteService extends Service {
             }
 
             if ("/api/status".equals(path)) {
+                refreshClockOffsetAsync();
                 boolean bridgeOk = isShellBridgeAlive();
                 adbReady = bridgeOk;
                 JSONObject o = new JSONObject();
@@ -265,6 +294,7 @@ public class RemoteService extends Service {
                 o.put("homeGuardActive", HomeGuardService.getInstance() != null || usageGuardActive);
                 o.put("accessibilityActive", HomeGuardService.getInstance() != null || usageGuardActive);
                 o.put("screenOn", powerManager != null && powerManager.isInteractive());
+                o.put("clockOffsetMs", cachedClockOffsetMs);
                 sendJson(out, 200, o);
                 return;
             }
